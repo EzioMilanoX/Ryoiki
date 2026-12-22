@@ -93,6 +93,18 @@ choque de domínios e Domínio Simples. Nada de elenco, mapa ou história antes 
    e padrões; estado `transformando`). Dagon tem duas formas: a inicial grotesca
    (`abismo`) e, abaixo de 50%, a final humanoide (`abismo_final`) com padrões novos.
 
+12. ✅ Som e Kokusen (plano de 2026-12-15): `tools/gerar_sons.py` sintetiza 12 efeitos com
+   numpy em `data/sons/` (WAV + `sons.json`); `som.py` registra no `IAudioEngine` e toca
+   (mudo nos testes). O Kokusen racha a tela, apaga, estala e tem um anel que fecha até o
+   impacto (seção `kokusen` do `feel.json`; números e volumes são chutes). Painel de dev do
+   feel (`painel_feel.py`, F1, só rodando do código e fora da rota). Duas técnicas prontas
+   montadas com os blocos da oficina: `fios_rubros` e `cinzas_vivas`.
+
+13. ✅ Registro de luta (`registro.py`, engine v0.6.0 `SessionLog`): a arena soma um `Placar`
+   e grava uma linha `luta` com flush no fim (vitória, derrota, abandono) em
+   `%APPDATA%/Ryoiki/sessao.jsonl`; `game.run` abre e fecha a sessão. No executável, só com
+   `ligado_no_executavel` em `data/registro.json`. `tools/resumo_registro.py` resume por chefe.
+
 ## Git
 Repositório local criado (branch `main`, identidade local EzioMilanoX). Ainda sem remoto
 no GitHub: criar e dar push só quando o Enzo pedir.

@@ -1,0 +1,62 @@
+{
+  "impacto_1": {
+    "type": "file",
+    "path": "impacto_1.wav",
+    "volume": 0.55
+  },
+  "impacto_2": {
+    "type": "file",
+    "path": "impacto_2.wav",
+    "volume": 0.6
+  },
+  "impacto_3": {
+    "type": "file",
+    "path": "impacto_3.wav",
+    "volume": 0.7
+  },
+  "kokusen": {
+    "type": "file",
+    "path": "kokusen.wav",
+    "volume": 0.9
+  },
+  "esquiva": {
+    "type": "file",
+    "path": "esquiva.wav",
+    "volume": 0.35
+  },
+  "tecnica": {
+    "type": "file",
+    "path": "tecnica.wav",
+    "volume": 0.4
+  },
+  "energia_cheia": {
+    "type": "file",
+    "path": "energia_cheia.wav",
+    "volume": 0.35
+  },
+  "aviso": {
+    "type": "file",
+    "path": "aviso.wav",
+    "volume": 0.5
+  },
+  "canto": {
+    "type": "file",
+    "path": "canto.wav",
+    "volume": 0.5
+  },
+  "dominio": {
+    "type": "file",
+    "path": "dominio.wav",
+    "volume": 0.8
+  },
+  "choque": {
+    "type": "file",
+    "path": "choque.wav",
+    "volume": 0.7
+  },
+  "ferido": {
+    "type": "file",
+    "path": "ferido.wav",
+    "volume": 0.6
+  }
+}

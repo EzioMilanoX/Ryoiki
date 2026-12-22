@@ -167,3 +167,55 @@ def test_a_maldicao_avisa_antes_de_bater_e_atordoar_cancela():
     ia.t_espera = 0
     danos = [ia.atualizar(DT, alvo, corpo) for _ in range(int(fm.carga / DT) + 3)]
     assert max(danos) == fm.dano
+
+
+@pytest.mark.parametrize(
+    "tid, montagem",
+    [
+        (
+            "fios_rubros",
+            [("lanca", ["puxar", "dano_leve"]), ("explosao", ["puxar", "atordoar", "dano_leve"])],
+        ),
+        (
+            "cinzas_vivas",
+            [("onda", ["marcar", "dano_leve"]), ("explosao", ["detonar", "empurrar"])],
+        ),
+    ],
+)
+def test_as_tecnicas_prontas_novas_sao_blocos_da_oficina(tid, montagem):
+    from ryoiki.oficina import GolpeMontado
+
+    t = TECNICAS[tid]
+    assert t.dominio is not None and len(t.golpes) == len(montagem)
+    for golpe, (forma, efeitos) in zip(t.golpes, montagem, strict=True):
+        gm = GolpeMontado(forma, efeitos + [""] * (3 - len(efeitos)))
+        assert golpe.blocos == (gm.bloco(),)
+        assert (golpe.custo, golpe.recarga) == (gm.custo, gm.recarga)
+
+
+def test_fios_rubros_puxa_e_o_no_atordoa():
+    cj = Conjurador(TECNICAS["fios_rubros"])
+    corpo, alvo, g = Corpo(0, 0), Alvo(300, 0, raio=24), cheio()
+    assert cj.usar(0, corpo, (300, 0), g)
+    rodar(cj, corpo, [alvo], 0.5)
+    assert alvo.vida < alvo.vida_max and alvo.vx < 0  # veio para o jogador
+    alvo = Alvo(300, 0, raio=24)
+    assert cj.usar(1, corpo, (300, 0), g)
+    rodar(cj, corpo, [alvo], 0.5)
+    assert alvo.t_atordoado > 0
+
+
+def test_cinzas_vivas_semeia_e_acende_so_quem_foi_marcado():
+    cj = Conjurador(TECNICAS["cinzas_vivas"])
+    corpo, g = Corpo(0, 0), cheio()
+    perto, longe = Alvo(80, 0, raio=24), Alvo(300, 40, raio=24)
+    assert cj.usar(0, corpo, (300, 0), g)
+    rodar(cj, corpo, [perto, longe], 0.3)
+    assert perto.marcado and not longe.marcado
+    perto.x, perto.y, perto.vx, perto.vy = 300, -40, 0, 0
+    longe.vx = longe.vy = 0
+    vida_perto, vida_longe = perto.vida, longe.vida
+    assert cj.usar(1, corpo, (300, 0), g)
+    rodar(cj, corpo, [perto, longe], 0.6)
+    assert vida_perto - perto.vida == 24 and not perto.marcado  # a marca explodiu
+    assert longe.vida == vida_longe  # sem marca, só o empurrão

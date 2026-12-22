@@ -62,6 +62,35 @@ class FeelCombate:
         return cls(**valores)
 
 
+ANEL_MODOS = ("sempre", "treino", "nunca")
+
+
+@dataclass(frozen=True)
+class FeelKokusen:
+    """O que o Kokusen faz na tela e no ouvido (a seção `kokusen` do `feel.json`). Os números
+    são um ponto de partida: precisam de ajuste jogando."""
+
+    clarao: float = 0.1  # s com a tela apagada (o Clarão Negro)
+    clarao_alfa: float = 210.0  # o quanto apaga (0-255)
+    racha: float = 0.035  # s com a tela rachada (dois quadros)
+    racha_linhas: int = 7  # quantas rachaduras saem do impacto
+    tremor: float = 16.0
+    texto: float = 0.9  # s com o 黒閃 na tela
+    anel: str = "treino"  # o anel que fecha até o impacto: sempre | treino (luta avulsa) | nunca
+    anel_raio: float = 2.6  # o anel começa com este tanto de vezes o raio do alvo
+    som_volume: float = 1.0
+
+    @classmethod
+    def carregar(cls, caminho: Path | None = None) -> FeelKokusen:
+        dados = json.loads((caminho or DADOS / "feel.json").read_text(encoding="utf-8"))
+        bruto = dados.get("kokusen", {})
+        nomes = {f.name for f in fields(cls)}
+        valores = {k: v for k, v in bruto.items() if k in nomes}
+        if valores.get("anel", "treino") not in ANEL_MODOS:
+            raise ValueError(f"kokusen.anel deve ser um de {ANEL_MODOS}")
+        return cls(**valores)
+
+
 @dataclass
 class Alvo:
     """Algo que apanha: por enquanto, a maldição de treino."""
@@ -216,6 +245,25 @@ class Golpeador:
                 if a.final:
                     self.passo = 0
         return impactos
+
+    def anel_kokusen(self) -> tuple[float, bool]:
+        """O anel que ensina o timing: (quanto já fechou de 0 a 1, a janela está aberta?).
+        Fecha durante a preparação do golpe e chega ao alvo no impacto; depois do impacto,
+        enquanto a janela do Kokusen está aberta, fica fechado e aceso. (-1, False): nada."""
+        if self.t_kokusen > 0:
+            return 1.0, True
+        a = self.ataque
+        if a is None or a.fase == "depois":
+            return -1.0, False
+        if a.fase == "ativo":
+            return 1.0, False
+        antes = self.feel.reforco_antes if a.tipo == REFORCO else self.feel.antes
+        return min(1.0, a.t / antes) if antes > 0 else 1.0, False
+
+    @property
+    def janela_atual(self) -> float:
+        """A janela do Kokusen que o próximo acerto abre (maior na zona)."""
+        return self.feel.kokusen_janela_zona if self.na_zona else self.feel.kokusen_janela
 
     def no_alcance(self, corpo: Corpo, alvo: Alvo) -> bool:
         dx, dy = alvo.x - corpo.x, alvo.y - corpo.y

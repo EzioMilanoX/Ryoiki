@@ -1,5 +1,5 @@
 {
-  "_nota": "Cada técnica é uma lista de golpes; cada golpe, uma lista de blocos. Formas: projetil, area, marcados. Efeitos: dano, puxar, empurrar, marcar, atordoar, se_marcado (entao, senao, consome). Personagem novo é só outra combinação. O domínio (opcional) aplica os efeitos a cada tique, onde o alvo estiver: é o acerto garantido.",
+  "_nota": "Cada técnica é uma lista de golpes; cada golpe, uma lista de blocos. Formas: projetil, area, marcados. Efeitos: dano, puxar, empurrar, marcar, atordoar, se_marcado (entao, senao, consome). Personagem novo é só outra combinação. O domínio (opcional) aplica os efeitos a cada tique, onde o alvo estiver: é o acerto garantido. As duas últimas (fios_rubros, cinzas_vivas) foram montadas só com os blocos da oficina (oficina.FORMAS/EFEITOS): o custo e a recarga saem da mesma soma.",
   "jogador": "boneco_de_palha",
   "tecnicas": {
     "boneco_de_palha": {
@@ -166,6 +166,171 @@
           {
             "tipo": "atordoar",
             "duracao": 0.6
+          }
+        ]
+      }
+    },
+    "fios_rubros": {
+      "nome": "Técnica dos Fios Rubros",
+      "kanji": "赤糸術式",
+      "cor": [
+        215,
+        45,
+        85
+      ],
+      "golpes": [
+        {
+          "id": "fio",
+          "nome": "Fio que Puxa",
+          "custo": 20,
+          "recarga": 1.2,
+          "blocos": [
+            {
+              "tipo": "projetil",
+              "velocidade": 960,
+              "raio": 14,
+              "alcance": 720,
+              "atravessa": true,
+              "efeitos": [
+                {
+                  "tipo": "puxar",
+                  "forca": 480
+                },
+                {
+                  "tipo": "dano",
+                  "valor": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "no",
+          "nome": "Nó Rubro",
+          "custo": 27,
+          "recarga": 1.48,
+          "blocos": [
+            {
+              "tipo": "area",
+              "onde": "cursor",
+              "distancia": 360,
+              "atraso": 0.4,
+              "raio": 110,
+              "efeitos": [
+                {
+                  "tipo": "puxar",
+                  "forca": 480
+                },
+                {
+                  "tipo": "atordoar",
+                  "duracao": 0.5
+                },
+                {
+                  "tipo": "dano",
+                  "valor": 6
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "dominio": {
+        "nome": "Tear Rubro",
+        "kanji": "紅織",
+        "duracao": 4.5,
+        "tique": 0.5,
+        "refinamento": 0.19,
+        "efeitos": [
+          {
+            "tipo": "atordoar",
+            "duracao": 0.4
+          },
+          {
+            "tipo": "dano",
+            "valor": 3
+          }
+        ]
+      }
+    },
+    "cinzas_vivas": {
+      "nome": "Técnica das Cinzas Vivas",
+      "kanji": "灰生術式",
+      "cor": [
+        240,
+        150,
+        60
+      ],
+      "golpes": [
+        {
+          "id": "semear",
+          "nome": "Semear Cinzas",
+          "custo": 15,
+          "recarga": 1.0,
+          "blocos": [
+            {
+              "tipo": "area",
+              "onde": "si",
+              "atraso": 0.15,
+              "raio": 130,
+              "efeitos": [
+                {
+                  "tipo": "marcar",
+                  "duracao": 6
+                },
+                {
+                  "tipo": "dano",
+                  "valor": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "acender",
+          "nome": "Acender",
+          "custo": 25,
+          "recarga": 1.4,
+          "blocos": [
+            {
+              "tipo": "area",
+              "onde": "cursor",
+              "distancia": 360,
+              "atraso": 0.4,
+              "raio": 110,
+              "efeitos": [
+                {
+                  "tipo": "se_marcado",
+                  "consome": true,
+                  "entao": [
+                    {
+                      "tipo": "dano",
+                      "valor": 24
+                    }
+                  ]
+                },
+                {
+                  "tipo": "empurrar",
+                  "forca": 620
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "dominio": {
+        "nome": "Campo de Brasas",
+        "kanji": "燼野",
+        "duracao": 4.5,
+        "tique": 0.5,
+        "refinamento": 0.19,
+        "efeitos": [
+          {
+            "tipo": "marcar",
+            "duracao": 6
+          },
+          {
+            "tipo": "dano",
+            "valor": 3.0
           }
         ]
       }

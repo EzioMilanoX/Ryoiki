@@ -1,0 +1,6 @@
+{
+  "_nota": "O registro de luta (sessao.jsonl, na pasta do save). Rodando do código, sempre liga; no executável, só com ligado_no_executavel. curta/longa (s): o tools/resumo_registro.py marca as lutas fora disso (chutes).",
+  "ligado_no_executavel": false,
+  "curta": 35,
+  "longa": 110
+}

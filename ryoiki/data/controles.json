@@ -66,5 +66,25 @@
   ],
   "sair": [
     "KEY_ESCAPE"
+  ],
+  "painel": [
+    "KEY_F1"
+  ],
+  "painel_anterior": [
+    "KEY_PAGE UP"
+  ],
+  "painel_proximo": [
+    "KEY_PAGE DOWN"
+  ],
+  "painel_menos": [
+    "KEY_-",
+    "KEY_[-]"
+  ],
+  "painel_mais": [
+    "KEY_=",
+    "KEY_[+]"
+  ],
+  "painel_salvar": [
+    "KEY_F5"
   ]
 }

@@ -17,9 +17,10 @@ import random
 from ouroboros.bootstrap.scene import IScene
 
 from ryoiki import figuras as f
+from ryoiki import painel_feel, registro, som
 from ryoiki import visual as v
 from ryoiki.chefe import Chefe, carregar_chefe
-from ryoiki.combate import GOLPE, REFORCO, Alvo, FeelCombate, Golpeador
+from ryoiki.combate import GOLPE, REFORCO, Alvo, FeelCombate, FeelKokusen, Golpeador
 from ryoiki.defesa import FeelDefesa, Vitalidade
 from ryoiki.dominio import Expansao, FeelDominio
 from ryoiki.movimento import DADOS, Camera, Corpo, Feel
@@ -64,6 +65,11 @@ class ArenaScene(IScene):
         self.fd = feel_defesa or FeelDefesa.carregar()
         self.dados_chefe = dados_chefe or carregar_chefe(chefe)
         self.fdom = feel_dominio or FeelDominio.carregar()
+        self.fk = FeelKokusen.carregar()
+        # o painel de dev do feel (F1): só do código e fora da rota
+        self.painel = (
+            painel_feel.PainelFeel() if painel_feel.disponivel() and ao_fim is None else None
+        )
         self.tecnicas = carregar_tecnicas()
         dados = json.loads((DADOS / "tecnicas.json").read_text(encoding="utf-8"))
         self.ordem = list(self.tecnicas)
@@ -78,6 +84,11 @@ class ArenaScene(IScene):
         self.tremor = 0.0
         self.t_clarao = 0.0  # a tela escurece no Kokusen
         self.t_kokusen = 0.0  # o 黒閃 na tela
+        self.t_racha = 0.0  # a tela rachada do Kokusen
+        self.rachaduras: list[tuple[float, float, float, float]] = []  # na tela
+        self.energia_cheia = True  # para o som de quando a barra enche
+        self.estado_chefe = ""  # para o som do aviso (quando ele começa a carregar)
+        self.avisos_chefe = 0  # erupções e cortes avisados no chão
         self.t_vitoria = 0.0
         self.t_faixa = 0.0  # o nome do domínio na tela
         self.faixa = ("", "", self.cor_chefe)  # kanji, nome, cor
@@ -99,6 +110,15 @@ class ArenaScene(IScene):
         self.conjurador.trocar(self.conjurador.tecnica)
         self.manchas: list[v.Mancha] = []  # a tinta dos acertos no chão
         self.f_vida, self.f_chefe = 1.0, 1.0  # o rastro do dano nas barras
+        # o registro de luta: soma durante a luta, grava uma linha no fim
+        self.placar = registro.Placar(
+            self.dados_chefe.id,
+            self.conjurador.tecnica.id,
+            "rota" if self.ao_fim is not None else "avulsa",
+            self.rotulo,
+        )
+        self.registrada = False
+        self.acertou = False  # o último golpe acertou: o próximo aperto é um Kokusen tentado
 
     def _nova_maldicao(self) -> Alvo:
         w, h = self.feel.arena
@@ -147,6 +167,8 @@ class ArenaScene(IScene):
             return
         escolha = self.opcoes[self.opcao]
         self.pausado = False
+        if escolha != "Continuar":
+            self._registrar("abandonou")
         if escolha == "Recomeçar a luta":
             self._recomecar()
         elif escolha in ("Voltar ao título", "Abandonar a rota"):
@@ -199,7 +221,10 @@ class ArenaScene(IScene):
         if self.pausado:
             self._pausa(e)
             return
+        if self.painel is not None:
+            self.painel.atualizar(e, self, dt)
         if not self.vitalidade.vivo:  # derrota: a arena recomeça sozinha
+            self._registrar("perdeu")
             self.t_derrota += dt
             if self.t_derrota >= self.fd.renascer:
                 self.t_derrota = 0.0
@@ -209,6 +234,7 @@ class ArenaScene(IScene):
                     self._recomecar()
             return
         if not self.alvo.vivo:  # vitória: o chefe foi exorcizado
+            self._registrar("venceu")
             self.t_vitoria += dt
             for ef in self.efeitos:
                 v.mover_efeito(ef, dt)
@@ -220,18 +246,24 @@ class ArenaScene(IScene):
                 else:
                     self._recomecar()
             return
-        g, vit = self.golpeador, self.vitalidade
+        g, vit, pl = self.golpeador, self.vitalidade, self.placar
+        pl.duracao += dt
+        pl.energia_integral += g.energia * dt
         if e.is_action_pressed("trocar"):
             i = self.ordem.index(self.conjurador.tecnica.id)
             self.conjurador.trocar(self.tecnicas[self.ordem[(i + 1) % len(self.ordem)]])
         # os apertos contam até no hitstop: é aí que mora o Kokusen
         if e.is_action_pressed("golpe"):
+            if self.acertou and (g.atacando or g.t_kokusen > 0 or self.t_parado > 0):
+                pl.kokusen_tentados += 1
+            self.acertou = False
             g.pedir(GOLPE)
         if e.is_action_pressed("reforco") and not g.pedir(REFORCO):
             self.t_sem_energia = 0.6
         self.tremor *= math.exp(-14 * dt)
         self.t_clarao = max(0.0, self.t_clarao - dt)
         self.t_kokusen = max(0.0, self.t_kokusen - dt)
+        self.t_racha = max(0.0, self.t_racha - dt)
         self.t_sem_energia = max(0.0, self.t_sem_energia - dt)
         self.t_faixa = max(0.0, self.t_faixa - dt)
         self.t_aviso = max(0.0, self.t_aviso - dt)
@@ -244,11 +276,18 @@ class ArenaScene(IScene):
         dx, dy = self._eixos()
         xp = self.expansao
         if e.is_action_pressed("dominio") and not xp.ativo:
-            if not xp.expandir(g, self.conjurador.tecnica):
+            if xp.expandir(g, self.conjurador.tecnica):
+                pl.dominios += 1
+            else:
                 self.t_sem_energia = 0.6
         for i, acao in enumerate(("tecnica_1", "tecnica_2")):
             if e.is_action_pressed(acao) and not g.atacando and not xp.queimado:
-                if not self.conjurador.usar(i, self.corpo, (mx, my), g):
+                if self.conjurador.usar(i, self.corpo, (mx, my), g):
+                    som.tocar("tecnica")
+                    t = self.conjurador.tecnica
+                    chave = f"{t.id}.{t.golpes[i].id}"
+                    pl.golpes_tecnica[chave] = pl.golpes_tecnica.get(chave, 0) + 1
+                else:
                     self.t_sem_energia = 0.6 if self.conjurador.recargas[i] <= 0 else 0.0
         self.guardando = e.is_action_held("reforco") and not g.atacando
         vit.passo(dt)
@@ -258,6 +297,8 @@ class ArenaScene(IScene):
             if a is None or a.fase == "depois":  # a esquiva cancela a recuperação
                 if self.corpo.esquivar(self.feel, dx, dy):
                     g.ataque, g.fila = None, ""
+                    som.tocar("esquiva")
+                    pl.esquivas += 1
         if xp.simples:  # o Domínio Simples prende o pé no círculo
             dx = dy = 0.0
         elif g.atacando:
@@ -268,33 +309,59 @@ class ArenaScene(IScene):
             dx, dy = dx * self.fd.guarda_lentidao, dy * self.fd.guarda_lentidao
         self.corpo.passo(self.feel, dt, dx, dy)
         vida_antes = self.alvo.vida
+        tocou = False  # um som por quadro, mesmo pegando o chefe e os lacaios juntos
         for imp in g.atualizar(dt, self.corpo, self.alvos):
+            self.acertou = True
+            pl.somar(pl.dano_dado, "kokusen" if imp.kokusen else "golpe", imp.dano)
+            if imp.kokusen:
+                pl.kokusen_acertados += 1
             self.efeitos += v.efeitos_do_impacto(imp, self.rng)
             self._manchar(imp.x, imp.y, 16 if imp.kokusen else 9, v.a(v.PRETO, 150))
             self.t_parado = max(self.t_parado, imp.hitstop)
-            self.tremor = max(self.tremor, 16 if imp.kokusen else (7 if imp.final else 3.5))
+            fk = self.fk
+            self.tremor = max(self.tremor, fk.tremor if imp.kokusen else (7 if imp.final else 3.5))
             if imp.kokusen:
-                self.t_clarao, self.t_kokusen = 0.1, 0.9
+                self.t_clarao, self.t_kokusen, self.t_racha = fk.clarao, fk.texto, fk.racha
+                self._rachar(*self.camera.tela_de(imp.x, imp.y, v.ALTURA_EFEITO))
+            if not tocou:
+                tocou = True
+                if imp.kokusen:
+                    som.tocar("kokusen", self.fk.som_volume)
+                else:
+                    som.tocar(som.IMPACTOS[(g.passo - 1) % 3])
+        cheia = g.energia >= self.fc.energia_max
+        if cheia and not self.energia_cheia:
+            som.tocar("energia_cheia")
+        self.energia_cheia = cheia
         for ac in self.conjurador.atualizar(dt, self.corpo, self.alvos, self.feel.arena):
             self.efeitos += v.efeitos_da_tecnica(ac, ac.cor, self.rng)
             if ac.dano:
+                pl.somar(pl.dano_dado, "tecnica", ac.dano)
                 self._manchar(ac.x, ac.y, 8, v.a(ac.cor, 70))
                 self.t_parado = max(self.t_parado, 0.06 if ac.dano >= 20 else 0.03)
                 self.tremor = max(self.tremor, 9 if ac.dano >= 20 else 3)
+        bombeando = e.is_action_held("dominio")
+        if xp.em_choque:  # como o choque está sendo empurrado
+            pl.choque_t += dt
+            pl.choque_dano += vida_antes - self.alvo.vida
+            if bombeando and g.energia > 0:
+                pl.choque_f += dt
         for ac in xp.atualizar(
             dt,
             g,
             self.chefe,
-            bombeando=e.is_action_held("dominio"),
+            bombeando=bombeando,
             # no controle não sobra botão: reforço segurado sob o domínio dele vira Simples
             segurando_simples=e.is_action_held("simples")
             or (e.is_action_held("reforco") and self.chefe.dominio_ativo and not xp.em_choque),
             dano_causado=vida_antes - self.alvo.vida,
         ):
+            pl.somar(pl.dano_dado, "dominio", ac.dano)
             self.efeitos += v.efeitos_da_tecnica(ac, self.conjurador.tecnica.cor, self.rng)
         self._eventos_da_expansao()
         for dano in self.chefe.atualizar(dt, self.corpo, self.feel.arena):
-            self._sofrer(dano.valor, dano.garantido)
+            self._sofrer(dano.valor, dano.garantido, dano.fonte)
+        self._sons_de_aviso()
         self._eventos_do_chefe()
         self.chefe.separar(self.corpo)
         self.alvo.passo(dt, self.feel.arena)
@@ -333,11 +400,16 @@ class ArenaScene(IScene):
                         )
                     )
                 self.tremor = max(self.tremor, 4)
+            elif tipo == "entoar":
+                som.tocar("canto")
             elif tipo == "dominio":
+                self.placar.dominios_chefe += 1
+                som.tocar("dominio")
                 self.t_faixa, self.tremor, self.t_clarao = 2.2, 16, 0.12
                 dm = self.dados_chefe.dominio
                 self.faixa = (dm.kanji, dm.nome, self.cor_chefe)
             elif tipo == "interrompido":
+                self.placar.interrompidos += 1
                 self.t_aviso, self.tremor = 1.2, 10
                 self.efeitos.append(v.Efeito("onda", x, y, vida=0.5, cor=v.TINTA, raio=140))
             elif tipo == "fase":
@@ -365,13 +437,20 @@ class ArenaScene(IScene):
         xp, c, t = self.expansao, self.corpo, self.conjurador.tecnica
         for ev in xp.eventos:
             if ev == "expandir":
+                som.tocar("dominio")
                 self.t_faixa, self.tremor, self.t_clarao = 2.2, 14, 0.12
                 self.faixa = (xp.dados.kanji, xp.dados.nome, t.cor)
                 self.efeitos.append(v.Efeito("onda", c.x, c.y, vida=0.6, cor=t.cor, raio=600))
             elif ev == "choque":
+                som.tocar("choque")
                 self.t_aviso_txt = ("領域の押し合い — choque de domínios", 1.6)
                 self.tremor = 14
-            elif ev == "venceu":
+            elif ev in ("venceu", "perdeu"):
+                fd = self.fdom
+                self.placar.fechar_choque(
+                    ev == "venceu", fd.choque_bomba * fd.choque_por_energia, fd.choque_por_dano
+                )
+            if ev == "venceu":
                 self.t_aviso_txt = ("勝 — o domínio dele quebrou", 1.6)
                 self.tremor, self.t_clarao = 18, 0.12
             elif ev == "perdeu":
@@ -379,9 +458,39 @@ class ArenaScene(IScene):
                 self.tremor = 12
         xp.eventos.clear()
 
-    def _sofrer(self, dano: float, garantido: bool = False) -> None:
+    def _sons_de_aviso(self) -> None:
+        """O rosnado quando o chefe começa a carregar ou avisa algo novo no chão."""
+        ch = self.chefe
+        avisos = len(ch.erupcoes) + len(ch.cortes)
+        if (ch.estado == "carga" and self.estado_chefe != "carga") or avisos > self.avisos_chefe:
+            som.tocar("aviso")
+        self.estado_chefe, self.avisos_chefe = ch.estado, avisos
+
+    def _rachar(self, sx: float, sy: float) -> None:
+        """A tela racha a partir do impacto do Kokusen: linhas quebradas até perto da borda."""
+        self.rachaduras.clear()
+        n = max(0, int(self.fk.racha_linhas))
+        for i in range(n):
+            ang = 2 * math.pi * (i + self.rng.uniform(-0.3, 0.3)) / max(1, n)
+            x, y = sx, sy
+            for _ in range(6):
+                ang += self.rng.uniform(-0.45, 0.45)
+                passo = self.rng.uniform(40, 110)
+                nx, ny = x + math.cos(ang) * passo, y + math.sin(ang) * passo
+                self.rachaduras.append((x, y, nx, ny))
+                x, y = nx, ny
+
+    def _registrar(self, resultado: str) -> None:
+        """Uma linha por luta no registro (uma vez só, mesmo chamada por vários quadros)."""
+        if self.registrada:
+            return
+        self.registrada = True
+        registro.registrar_luta(self.placar, resultado, self.vitalidade.vida)
+
+    def _sofrer(self, dano: float, garantido: bool = False, fonte: str = "") -> None:
         c = self.corpo
         if garantido and self.expansao.simples:  # o Domínio Simples anula o acerto garantido
+            self.placar.anulados_simples += 1
             self.efeitos.append(v.Efeito("onda", c.x, c.y, vida=0.25, cor=v.TINTA, raio=40))
             return
         entrou = self.vitalidade.sofrer(
@@ -391,6 +500,8 @@ class ArenaScene(IScene):
             guardando=self.guardando,
         )
         if entrou > 0:
+            self.placar.somar(self.placar.dano_recebido, fonte or "outro", entrou)
+            som.tocar("ferido")
             self._manchar(c.x, c.y, 7, v.a(v.SANGUE, 110))
             self.efeitos.append(
                 v.Efeito("numero", c.x, c.y - 24, 0, -80, 0.6, texto=f"-{entrou:.0f}", cor=v.SANGUE)
@@ -419,13 +530,19 @@ class ArenaScene(IScene):
         elif xp.ativo:
             v.dominio_jogador_tela(r, TELA, self.relogio, cor_t, min(1.0, xp.t_dominio * 2))
         if self.t_clarao > 0:  # o Clarão Negro apaga a tela por um instante
-            r.draw_ui_rect(0, 0, LARGURA, ALTURA, v.a(v.PRETO, 210))
+            r.draw_ui_rect(0, 0, LARGURA, ALTURA, v.a(v.PRETO, self.fk.clarao_alfa))
             sx, sy = cam.tela_de(self.alvo.x, self.alvo.y)
             v.oval(r, sx, sy, 90, v.a(v.SANGUE, 200), 6)
+        if self.t_racha > 0:  # e racha por um ou dois quadros
+            for x0, y0, x1, y1 in self.rachaduras:
+                r.draw_ui_line(x0, y0, x1, y1, v.a(v.TINTA, 235), 2)
+                r.draw_ui_line(x0 + 2, y0 + 2, x1 + 2, y1 + 2, v.a(v.SANGUE, 160), 1)
         v.vinheta(r, TELA, 1.4 if self.golpeador.na_zona else 1.0)
         if self.alvo.vivo:
             v.seta_fora_da_tela(r, cam.tela_de(self.alvo.x, self.alvo.y), TELA, self.cor_chefe)
         self._hud(r)
+        if self.painel is not None:
+            self.painel.desenhar(r, v)
         if self.pausado:
             self._desenhar_pausa(r)
 
@@ -479,6 +596,8 @@ class ArenaScene(IScene):
                     v.a(self.cor_chefe, 60 + 120 * ch.progresso),
                     3,
                 )
+        if vit.vivo and self.mostra_anel:
+            self._anel_kokusen(r)
         figuras = []  # (y no mundo, desenho)
         if al.vivo:
             figuras.append((al.y, self._desenhar_chefe))
@@ -494,6 +613,33 @@ class ArenaScene(IScene):
             desenhar()
         for ef in self.efeitos:
             v.desenhar_efeito(r, cam, ef)
+
+    @property
+    def mostra_anel(self) -> bool:
+        """O anel do Kokusen: sempre, só na luta avulsa (o treino) ou nunca (`feel.json`)."""
+        modo = self.fk.anel
+        return modo == "sempre" or (modo == "treino" and self.ao_fim is None)
+
+    def _anel_kokusen(self, r) -> None:
+        """Um anel no chão em volta de quem o golpe vai pegar: fecha até o impacto e, com a
+        janela do Kokusen aberta, acende em vermelho (mais largo na zona, onde ela é maior)."""
+        g, cam, c = self.golpeador, self.camera, self.corpo
+        frac, aberta = g.anel_kokusen()
+        if frac < 0:
+            return
+        largura = 3 * g.janela_atual / max(self.fc.kokusen_janela, 1e-6)
+        for al in self.alvos:
+            if not al.vivo or not g.no_alcance(c, al):
+                continue
+            sx, sy = cam.tela_de(al.x, al.y)
+            if aberta:
+                pulso = 0.75 + 0.25 * math.sin(self.relogio * 40)
+                v.oval(r, sx, sy, al.raio + 6, v.a(v.SANGUE, 230 * pulso), int(largura))
+                if g.na_zona:
+                    v.oval(r, sx, sy, al.raio + 14, v.a(v.SANGUE, 90 * pulso), 2)
+            else:
+                raio = al.raio * (1 + (self.fk.anel_raio - 1) * (1 - frac))
+                v.oval(r, sx, sy, raio, v.a(v.TINTA, 60 + 140 * frac), 2)
 
     def _desenhar_chefe(self) -> None:
         r, cam, c, ch, al = self._r, self.camera, self.corpo, self.chefe, self.alvo
@@ -785,6 +931,8 @@ class ArenaScene(IScene):
                 v.a(v.SANGUE, 230),
                 font_id=v.FONTE_PINCEL,
             )
+            maior = fc.kokusen_janela_zona / max(fc.kokusen_janela, 1e-6)
+            r.draw_text(x + 160, y - 20, f"janela do Kokusen ×{maior:.1f}", 12, v.a(v.SANGUE, 200))
         if g.combo > 1:
             r.draw_text(
                 LARGURA - 28,
@@ -815,7 +963,7 @@ class ArenaScene(IScene):
                 font_id=v.FONTE_PINCEL,
             )
         if self.t_kokusen > 0:
-            k = self.t_kokusen / 0.9
+            k = self.t_kokusen / max(self.fk.texto, 1e-6)
             tam = int(96 + 30 * (k - 0.8) * 5) if k > 0.8 else 96
             r.draw_text(
                 LARGURA / 2 + 3,

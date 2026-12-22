@@ -77,5 +77,17 @@
     "choque_por_energia": 0.008,
     "choque_por_dano": 0.004,
     "simples_custo": 10
+  },
+  "kokusen": {
+    "_nota": "O que o Kokusen faz na tela e no ouvido (s, px). Chutes: ajustar jogando. anel: sempre | treino (só na luta avulsa) | nunca.",
+    "clarao": 0.1,
+    "clarao_alfa": 210,
+    "racha": 0.035,
+    "racha_linhas": 7,
+    "tremor": 16,
+    "texto": 0.9,
+    "anel": "treino",
+    "anel_raio": 2.6,
+    "som_volume": 1.0
   }
 }

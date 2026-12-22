@@ -6,7 +6,7 @@ from ouroboros.bootstrap.composition_root import CompositionRoot
 from ouroboros.bootstrap.engine_config import EngineConfig
 from ouroboros.bootstrap.game_loop import GameLoop
 
-from ryoiki import sprites
+from ryoiki import registro, som, sprites
 from ryoiki.movimento import DADOS
 from ryoiki.tela_arena import ALTURA, LARGURA
 from ryoiki.tela_oficina import OficinaScene
@@ -27,6 +27,7 @@ def build_game() -> GameLoop:
     loop = CompositionRoot(config).build()
     loop.renderer.load_font(FONTE_PINCEL, str(DADOS / "fontes" / "YujiSyuku-Regular.ttf"))
     sprites.carregar(loop.renderer)  # os chefes pintados (tools/gerar_sprites.py)
+    som.ligar(loop.audio_engine)  # os sons sintetizados (tools/gerar_sons.py)
     try:  # o ícone da janela e da barra de tarefas (o mesmo do atalho)
         import pygame
 
@@ -53,11 +54,13 @@ def build_game() -> GameLoop:
 def run(headless: bool = False) -> None:
     """Abre o jogo. headless=True roda um quadro e sai (para testes)."""
     loop = build_game()
-    if headless:
-        loop.tick_once(1 / 60)
-        loop.renderer.shutdown()
-        return
+    registro.abrir()  # o registro de luta (sessao.jsonl, na pasta do save)
     try:
-        loop.run()
+        if headless:
+            loop.tick_once(1 / 60)
+        else:
+            loop.run()
     finally:
+        registro.fechar()  # grava o sessao_fim
+        som.desligar()
         loop.renderer.shutdown()
