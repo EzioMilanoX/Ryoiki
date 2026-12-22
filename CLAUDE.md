@@ -106,8 +106,8 @@ choque de domínios e Domínio Simples. Nada de elenco, mapa ou história antes 
    `ligado_no_executavel` em `data/registro.json`. `tools/resumo_registro.py` resume por chefe.
 
 ## Git
-Repositório local criado (branch `main`, identidade local EzioMilanoX). Ainda sem remoto
-no GitHub: criar e dar push só quando o Enzo pedir.
+Branch `main`, identidade local EzioMilanoX, remoto no GitHub (`EzioMilanoX/Ryoiki`,
+público). Commit e push só quando o Enzo pedir.
 
 ## Riscos conhecidos (limits do blueprint)
 - Feel de ação exige muito ajuste (hitstop, knockback, i-frames).
