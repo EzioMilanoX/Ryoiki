@@ -12,6 +12,7 @@ import math
 
 from ouroboros.bootstrap.scene import IScene
 
+from ryoiki import dispositivo as disp
 from ryoiki import figuras as f
 from ryoiki import visual as v
 from ryoiki.chefe import carregar_chefe
@@ -50,6 +51,7 @@ class TituloScene(IScene):
 
     def update(self, world, delta_time: float) -> None:
         self.relogio += delta_time
+        disp.observar(self.entrada)
         e = self.entrada
         if e.is_action_pressed("sair") and self.ao_sair is not None:
             self.ao_sair()
@@ -169,7 +171,12 @@ class TituloScene(IScene):
         r.draw_text(
             LARGURA / 2,
             ALTURA - 16,
-            "W/S escolhe a linha · A/D troca · Espaço confirma · Esc sai",
+            disp.dica(
+                (disp.par("cima", "baixo"), "escolhe a linha"),
+                (disp.par("esquerda", "direita"), "troca"),
+                (disp.rotulo("confirmar"), "confirma"),
+                (disp.rotulo("sair"), "sai"),
+            ),
             12,
             v.a(v.TINTA, 110),
             anchor="center",

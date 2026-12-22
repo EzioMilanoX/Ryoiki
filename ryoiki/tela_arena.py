@@ -16,6 +16,7 @@ import random
 
 from ouroboros.bootstrap.scene import IScene
 
+from ryoiki import dispositivo as disp
 from ryoiki import figuras as f
 from ryoiki import painel_feel, registro, som
 from ryoiki import visual as v
@@ -119,6 +120,7 @@ class ArenaScene(IScene):
         )
         self.registrada = False
         self.acertou = False  # o último golpe acertou: o próximo aperto é um Kokusen tentado
+        self.esquiva_na_fila = False  # apertada pouco antes de poder: sai assim que der
 
     def _nova_maldicao(self) -> Alvo:
         w, h = self.feel.arena
@@ -198,7 +200,11 @@ class ArenaScene(IScene):
         r.draw_text(
             LARGURA / 2,
             ALTURA - 40,
-            "W/S escolhe · Espaço confirma · Esc volta à luta",
+            disp.dica(
+                (disp.par("cima", "baixo"), "escolhe"),
+                (disp.rotulo("confirmar"), "confirma"),
+                (disp.rotulo("pausa"), "volta à luta"),
+            ),
             13,
             v.a(v.TINTA, 120),
             anchor="center",
@@ -214,6 +220,7 @@ class ArenaScene(IScene):
         dt = min(delta_time, 1 / 30)  # um engasgo não teleporta o jogador
         self.relogio += dt
         e = self.entrada
+        disp.observar(e)  # a HUD fala das teclas ou do controle, o último usado
         self._fantasmas(dt)
         if e.is_action_pressed("pausa"):
             self.pausado, self.opcao = not self.pausado, 0
@@ -260,6 +267,10 @@ class ArenaScene(IScene):
             g.pedir(GOLPE)
         if e.is_action_pressed("reforco") and not g.pedir(REFORCO):
             self.t_sem_energia = 0.6
+        # a esquiva também tem fila (conta até no hitstop): apertada nos últimos
+        # `esquiva_fila` s antes de poder, ela sai assim que der; antes disso, não conta
+        if e.is_action_pressed("esquiva") and self.espera_esquiva() <= self.feel.esquiva_fila:
+            self.esquiva_na_fila = True
         self.tremor *= math.exp(-14 * dt)
         self.t_clarao = max(0.0, self.t_clarao - dt)
         self.t_kokusen = max(0.0, self.t_kokusen - dt)
@@ -292,13 +303,12 @@ class ArenaScene(IScene):
         self.guardando = e.is_action_held("reforco") and not g.atacando
         vit.passo(dt)
         curando = vit.reverter(dt, g, e.is_action_held("reversa") and not g.atacando)
-        if e.is_action_pressed("esquiva"):
-            a = g.ataque
-            if a is None or a.fase == "depois":  # a esquiva cancela a recuperação
-                if self.corpo.esquivar(self.feel, dx, dy):
-                    g.ataque, g.fila = None, ""
-                    som.tocar("esquiva")
-                    pl.esquivas += 1
+        if self.esquiva_na_fila and self.espera_esquiva() <= 0:
+            self.esquiva_na_fila = False
+            if self.corpo.esquivar(self.feel, dx, dy):  # a esquiva cancela a recuperação
+                g.ataque, g.fila = None, ""
+                som.tocar("esquiva")
+                pl.esquivas += 1
         if xp.simples:  # o Domínio Simples prende o pé no círculo
             dx = dy = 0.0
         elif g.atacando:
@@ -377,6 +387,11 @@ class ArenaScene(IScene):
             v.mover_efeito(ef, dt)
         self.efeitos = [ef for ef in self.efeitos if not ef.acabou]
         self.camera.seguir(self.feel, self.corpo, mx, my, dt)
+
+    def espera_esquiva(self) -> float:
+        """Quanto falta (s, tempo do mundo) para a esquiva poder sair: a recarga dela ou o
+        golpe chegar à recuperação (que ela cancela)."""
+        return max(self.corpo.t_recarga, self.golpeador.ate_cancelar())
 
     def _eventos_do_chefe(self) -> None:
         for ev in self.chefe.eventos:
@@ -547,28 +562,31 @@ class ArenaScene(IScene):
             self._desenhar_pausa(r)
 
     def _mundo(self, r) -> None:
-        """Primeiro o chão (avisos, tinta, luz, anéis); depois as figuras em pé, de trás
-        para a frente (quem está mais embaixo na tela fica na frente); por fim os efeitos."""
+        """Primeiro o chão: tinta, a leitura do jogador sob os pés, a luz do chefe e, por
+        cima de tudo isso, os avisos do chefe. Depois as figuras em pé, de trás para a frente
+        (quem está mais embaixo na tela fica na frente); por fim os efeitos."""
         cam, c, g, ch, al = self.camera, self.corpo, self.golpeador, self.chefe, self.alvo
         v.desenhar_chao(r, cam, self.feel.arena, self.cenario, self.relogio, TELA)
         for m in self.manchas:
             v.desenhar_mancha(r, cam, m)
         cor_t = self.conjurador.tecnica.cor
-        if al.vivo and ch.estado == "carga" and ch.padrao.tipo == "investida":
-            q = ch.padrao.p
-            v.aviso_investida(
-                r, cam, al.x, al.y, ch.direcao, q["alcance"], al.raio, ch.progresso, self.cor_chefe
-            )
-        for co in ch.cortes:
-            v.aviso_corte(r, cam, co, self.cor_chefe)
-        for er in ch.erupcoes:
-            v.aviso_erupcao(r, cam, er, self.cor_chefe)
+        # o do jogador primeiro (os novos em alfa baixo); os avisos do chefe vêm por cima
         for ar in self.conjurador.areas:
             v.area_pendente(r, cam, ar, ar.cor, self.relogio)
         sx, sy = cam.tela_de(c.x, c.y)
         vit = self.vitalidade
         if vit.vivo:
             v.brilho(r, sx, sy, c.raio * 1.8, v.SANGUE if g.na_zona else v.ENERGIA, g.energia / 60)
+            if self.expansao.queimado:  # a técnica queimada: o selo em pedaços sob os pés
+                v.selo_quebrado(r, sx, sy, c.raio, self.relogio)
+            v.energia_chao(
+                r,
+                sx,
+                sy,
+                c.raio + 13,  # chute: logo fora do arco da recarga da esquiva
+                g.energia / self.fc.energia_max,
+                v.SANGUE if g.na_zona else v.ENERGIA,
+            )
             if self.expansao.simples:
                 v.dominio_simples(r, sx, sy, c.raio, self.relogio)
             if g.atacando and g.ataque.fase == "ativo":  # o arco do golpe, no chão
@@ -583,6 +601,8 @@ class ArenaScene(IScene):
         for i, (x, y) in enumerate(c.rastro):  # o rastro da esquiva
             rx, ry = cam.tela_de(x, y)
             v.oval(r, rx, ry, c.raio * 0.9, v.a(v.ENERGIA, 30 + 22 * i))
+        if vit.vivo and self.mostra_anel:
+            self._anel_kokusen(r)
         if al.vivo:
             bx, by = cam.tela_de(al.x, al.y)
             forte = 2.2 if ch.estado == "entoando" or ch.dominio_ativo else 1.0
@@ -596,8 +616,20 @@ class ArenaScene(IScene):
                     v.a(self.cor_chefe, 60 + 120 * ch.progresso),
                     3,
                 )
-        if vit.vivo and self.mostra_anel:
-            self._anel_kokusen(r)
+        # os avisos do chefe, por cima: borda simples dá para esquivar; dupla com hachura não
+        if al.vivo and ch.estado == "carga" and ch.padrao.tipo == "investida":
+            q = ch.padrao.p
+            v.aviso_investida(
+                r, cam, al.x, al.y, ch.direcao, q["alcance"], al.raio, ch.progresso, self.cor_chefe
+            )
+        for co in ch.cortes:
+            v.aviso_corte(r, cam, co, self.cor_chefe)
+        for er in ch.erupcoes:
+            v.aviso_erupcao(r, cam, er, self.cor_chefe)
+        if vit.vivo and self.garantido_no_chao:
+            tique = ch.dados.dominio.tique
+            k = 1 - ch.t_tique / tique if tique > 0 else 1.0
+            v.aviso_garantido(r, sx, sy, c.raio * 2.2, k, self.cor_chefe)  # 2,2: chute
         figuras = []  # (y no mundo, desenho)
         if al.vivo:
             figuras.append((al.y, self._desenhar_chefe))
@@ -613,6 +645,13 @@ class ArenaScene(IScene):
             desenhar()
         for ef in self.efeitos:
             v.desenhar_efeito(r, cam, ef)
+
+    @property
+    def garantido_no_chao(self) -> bool:
+        """O domínio dele aberto e valendo: o acerto garantido marcado sob o jogador. No
+        choque ele se anula, e com o Domínio Simples de pé também."""
+        ch, xp = self.chefe, self.expansao
+        return ch.dominio_ativo and not xp.em_choque and not xp.simples
 
     @property
     def mostra_anel(self) -> bool:
@@ -738,7 +777,7 @@ class ArenaScene(IScene):
                 LARGURA / 2,
                 y + 22,
                 f"{d.dominio.kanji}  {ch.t_dominio:.1f}s · acerto garantido: reforço reduz, "
-                "Domínio Simples (C ou segure o reforço) anula",
+                f"Domínio Simples ({self._como_simples()}) anula",
                 13,
                 v.a(v.LAVA_CLARA, 230),
                 anchor="center",
@@ -813,7 +852,9 @@ class ArenaScene(IScene):
             r.draw_ui_rect(bx, by, w, 12, v.a(self.cor_chefe, 220))
             r.draw_ui_rect(bx, by, w * xp.choque, 12, t.cor)
             r.draw_ui_line(bx + w / 2, by - 4, bx + w / 2, by + 16, v.a(v.TINTA, 200), 2)
-            dica = "segure F: queime energia · bata nele: cada golpe empurra"
+            dica = (
+                f"segure {disp.rotulo('dominio')}: queime energia · bata nele: cada golpe empurra"
+            )
             r.draw_text(LARGURA / 2, by + 20, dica, 13, v.a(v.TINTA, 220), anchor="center")
         elif xp.ativo:
             txt = f"{xp.dados.kanji}  {xp.t_dominio:.1f}s · acerto garantido"
@@ -824,7 +865,8 @@ class ArenaScene(IScene):
         elif t.dominio is not None:
             pronto = xp.pode_expandir(g, t)
             pulso = 0.6 + 0.4 * math.sin(self.relogio * 6) if pronto else 0.35
-            txt = f"F  領域展開 {t.dominio.kanji}" + ("" if pronto else "  (barra cheia)")
+            tecla = disp.rotulo("dominio")
+            txt = f"{tecla}  領域展開 {t.dominio.kanji}" + ("" if pronto else "  (barra cheia)")
             cor = t.cor if pronto else v.TINTA
             r.draw_text(x, y, txt, 16, v.a(cor, 255 * pulso), font_id=v.FONTE_PINCEL)
         if xp.simples:
@@ -850,8 +892,11 @@ class ArenaScene(IScene):
         r.draw_text(
             x0, y0 - 50, t.kanji, 22, v.a(t.cor, 230), anchor="topright", font_id=v.FONTE_PINCEL
         )
-        r.draw_text(x0, y0 - 6, f"{t.nome}  (Tab troca)", 12, v.a(v.TINTA, 130), anchor="topright")
-        for i, (gol, tecla) in enumerate(zip(t.golpes, ("E", "Q"), strict=False)):
+        trocar = disp.rotulo("trocar")  # no controle não há botão para trocar
+        nome = f"{t.nome}  ({trocar} troca)" if trocar else t.nome
+        r.draw_text(x0, y0 - 6, nome, 12, v.a(v.TINTA, 130), anchor="topright")
+        teclas = (disp.rotulo("tecnica_1"), disp.rotulo("tecnica_2"))
+        for i, (gol, tecla) in enumerate(zip(t.golpes, teclas, strict=False)):
             bx, by = x0 - 290 + 150 * i, y0 + 16
             pronto = cj.pronto(i, g.energia) and not self.expansao.queimado
             r.draw_ui_rect(bx, by, 140, 34, v.a(v.PRETO, 160))
@@ -983,11 +1028,29 @@ class ArenaScene(IScene):
                 anchor="center",
                 font_id=v.FONTE_PINCEL,
             )
-        dica = (
-            "Espaço esquiva · clique golpe · direito reforço · E/Q técnica · R cura · "
-            "F domínio · C Domínio Simples"
+        r.draw_text(LARGURA / 2, ALTURA - 14, self.dica, 12, v.a(v.TINTA, 110), anchor="center")
+
+    @property
+    def dica(self) -> str:
+        """A linha de ajuda embaixo, com as teclas ou os botões do último dispositivo usado."""
+        simples = disp.rotulo("simples")
+        return disp.dica(
+            (disp.rotulo("esquiva"), "esquiva"),
+            (disp.rotulo("golpe"), "golpe"),
+            (disp.rotulo("reforco"), "reforço"),
+            (disp.par("tecnica_1", "tecnica_2"), "técnica"),
+            (disp.rotulo("reversa"), "cura"),
+            (disp.rotulo("dominio"), "domínio"),
+            (simples, "Domínio Simples")
+            if simples
+            else (f"segure {disp.rotulo('reforco')}", "no domínio dele: Simples"),
         )
-        r.draw_text(LARGURA / 2, ALTURA - 14, dica, 12, v.a(v.TINTA, 110), anchor="center")
+
+    def _como_simples(self) -> str:
+        """Como sai o Domínio Simples: a tecla própria (ou o reforço segurado sob o domínio
+        dele), ou, no controle, só o reforço segurado."""
+        tecla = disp.rotulo("simples")
+        return f"{tecla} ou segure o reforço" if tecla else f"segure {disp.rotulo('reforco')}"
 
 
 class _Explosao:

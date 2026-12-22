@@ -86,5 +86,42 @@
   ],
   "painel_salvar": [
     "KEY_F5"
+  ],
+  "_qualquer_tecla": [
+    "KEY_W",
+    "KEY_UP",
+    "KEY_S",
+    "KEY_DOWN",
+    "KEY_A",
+    "KEY_LEFT",
+    "KEY_D",
+    "KEY_RIGHT",
+    "KEY_SPACE",
+    "KEY_K",
+    "MOUSE_LEFT",
+    "KEY_J",
+    "MOUSE_RIGHT",
+    "KEY_L",
+    "KEY_E",
+    "KEY_Q",
+    "KEY_R",
+    "KEY_TAB",
+    "KEY_F",
+    "KEY_C",
+    "KEY_ESCAPE"
+  ],
+  "_qualquer_botao": [
+    "PAD_UP",
+    "PAD_DOWN",
+    "PAD_LEFT",
+    "PAD_RIGHT",
+    "PAD_A",
+    "PAD_X",
+    "PAD_Y",
+    "PAD_RB",
+    "PAD_LB",
+    "PAD_B",
+    "PAD_BACK",
+    "PAD_START"
   ]
 }

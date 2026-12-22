@@ -105,6 +105,15 @@ choque de domínios e Domínio Simples. Nada de elenco, mapa ou história antes 
    `%APPDATA%/Ryoiki/sessao.jsonl`; `game.run` abre e fecha a sessão. No executável, só com
    `ligado_no_executavel` em `data/registro.json`. `tools/resumo_registro.py` resume por chefe.
 
+14. ✅ Leitura e controle (plano de 2026-12-22): no chão, sob o jogador, um arco fino da
+   energia e o selo quebrado com a técnica queimada (alfa baixo, desenhados antes); os
+   avisos do chefe vêm por cima, com forma além da cor: borda simples se esquiva, borda dupla
+   com hachura é o acerto garantido do domínio (`visual.aviso_garantido`). A HUD e os menus
+   falam das teclas ou do controle conforme o último usado (`dispositivo.py`; as ações
+   `_qualquer_tecla`/`_qualquer_botao` do `controles.json` dizem de onde veio o aperto; os
+   rótulos saem do mesmo arquivo). Fila da esquiva: apertada até `esquiva_fila` (0,1 s,
+   chute) antes de poder, ela sai assim que der, até no hitstop.
+
 ## Git
 Branch `main`, identidade local EzioMilanoX, remoto no GitHub (`EzioMilanoX/Ryoiki`,
 público). Commit e push só quando o Enzo pedir.

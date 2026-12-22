@@ -1,5 +1,5 @@
 {
-  "_nota": "O feel do movimento. Ajuste aqui, sem mexer em código (px, segundos).",
+  "_nota": "O feel do movimento. Ajuste aqui, sem mexer em código (px, segundos). esquiva_fila (a esquiva apertada antes da hora sai assim que puder) é chute.",
   "velocidade": 300,
   "aceleracao": 2600,
   "atrito": 3200,
@@ -7,6 +7,7 @@
   "esquiva_duracao": 0.16,
   "esquiva_invencivel": 0.17,
   "esquiva_recarga": 0.45,
+  "esquiva_fila": 0.1,
   "camera_suavidade": 9.0,
   "camera_mira": 0.18,
   "arena": [

@@ -260,6 +260,17 @@ class Golpeador:
         antes = self.feel.reforco_antes if a.tipo == REFORCO else self.feel.antes
         return min(1.0, a.t / antes) if antes > 0 else 1.0, False
 
+    def ate_cancelar(self) -> float:
+        """Quanto falta (s) para o golpe chegar à recuperação, que a esquiva cancela; 0 se
+        já dá (parado ou na recuperação). A fila da esquiva usa isto."""
+        a = self.ataque
+        if a is None or a.fase == "depois":
+            return 0.0
+        if a.fase == "ativo":
+            return max(0.0, self.feel.ativo - a.t)
+        antes = self.feel.reforco_antes if a.tipo == REFORCO else self.feel.antes
+        return max(0.0, antes - a.t) + self.feel.ativo
+
     @property
     def janela_atual(self) -> float:
         """A janela do Kokusen que o próximo acerto abre (maior na zona)."""

@@ -9,6 +9,7 @@ import random
 
 from ouroboros.bootstrap.scene import IScene
 
+from ryoiki import dispositivo as disp
 from ryoiki import visual as v
 from ryoiki.rota import Recompensa, Rota, carregar_rota
 from ryoiki.tela_arena import ALTURA, LARGURA, ArenaScene
@@ -92,6 +93,7 @@ class RecompensaScene(IScene):
 
     def update(self, world, delta_time: float) -> None:
         self.relogio += delta_time
+        disp.observar(self.entrada)
         e = self.entrada
         n = len(self.ofertas)
         if self.relogio < 0.4 and n:  # o Espaço da esquiva não escolhe sem querer
@@ -176,7 +178,9 @@ class RecompensaScene(IScene):
         r.draw_text(
             LARGURA / 2,
             ALTURA - 20,
-            "A/D escolhe · Espaço pega",
+            disp.dica(
+                (disp.par("esquerda", "direita"), "escolhe"), (disp.rotulo("confirmar"), "pega")
+            ),
             12,
             v.a(v.TINTA, 110),
             anchor="center",
@@ -190,6 +194,7 @@ class ResultadoScene(IScene):
 
     def update(self, world, delta_time: float) -> None:
         self.relogio += delta_time
+        disp.observar(self.entrada)
         if self.relogio < 0.4:
             return
         e = self.entrada
@@ -221,7 +226,7 @@ class ResultadoScene(IScene):
         r.draw_text(
             LARGURA / 2,
             ALTURA - 20,
-            "Espaço volta ao título",
+            disp.dica((disp.rotulo("confirmar"), "volta ao título")),
             12,
             v.a(v.TINTA, 110),
             anchor="center",

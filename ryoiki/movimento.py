@@ -24,6 +24,9 @@ class Feel:
     esquiva_duracao: float = 0.16
     esquiva_invencivel: float = 0.2  # um pouco mais que a esquiva: perdoa o timing
     esquiva_recarga: float = 0.45
+    # a fila da esquiva: apertada até este tanto antes de poder (recarga, ou o golpe antes da
+    # recuperação), ela sai assim que der. 0,1 s é chute.
+    esquiva_fila: float = 0.1
     camera_suavidade: float = 9.0  # quanto maior, mais grudada no jogador
     camera_mira: float = 0.18  # a câmera puxa um pouco para onde você mira
     arena: tuple[float, float] = (1600.0, 1000.0)

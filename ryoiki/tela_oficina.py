@@ -10,6 +10,7 @@ import math
 
 from ouroboros.bootstrap.scene import IScene
 
+from ryoiki import dispositivo as disp
 from ryoiki import oficina as of
 from ryoiki import visual as v
 from ryoiki.tela_arena import ALTURA, LARGURA
@@ -36,6 +37,7 @@ class OficinaScene(IScene):
 
     def update(self, world, delta_time: float) -> None:
         self.relogio += delta_time
+        disp.observar(self.entrada)
         self.aviso = (self.aviso[0], max(0.0, self.aviso[1] - delta_time))
         e = self.entrada
         if e.is_action_pressed("sair"):
@@ -140,7 +142,12 @@ class OficinaScene(IScene):
         r.draw_text(
             LARGURA / 2,
             ALTURA - 18,
-            "W/S linha · A/D troca · Espaço salva · Esc volta",
+            disp.dica(
+                (disp.par("cima", "baixo"), "linha"),
+                (disp.par("esquerda", "direita"), "troca"),
+                (disp.rotulo("confirmar"), "salva"),
+                (disp.rotulo("sair"), "volta"),
+            ),
             12,
             v.a(v.TINTA, 110),
             anchor="center",

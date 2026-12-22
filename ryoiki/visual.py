@@ -629,6 +629,73 @@ def dominio_simples(r, sx, sy, raio, relogio) -> None:
         )
 
 
+# ------------------------------------------- leitura no chão (o que o jogador olha: os pés)
+# Os do jogador ficam em alfa baixo e se desenham antes; os avisos do chefe vêm por cima.
+# Forma além da cor (daltonismo): borda simples = dá para esquivar (investida, erupção,
+# corte); borda dupla com hachura = o acerto garantido do domínio, que a esquiva não salva.
+
+ENERGIA_CHAO_ALFA = 70  # chute: o arco da energia sob os pés, sem brigar com os avisos
+SELO_ALFA = 80  # chute: o selo quebrado da técnica queimada
+
+
+def energia_chao(r, sx, sy, raio, frac, cor) -> None:
+    """Um arco fino em volta do pé com a energia: cresce pela frente, para os dois lados."""
+    oval(r, sx, sy, raio, a(cor, ENERGIA_CHAO_ALFA * 0.3), 1)
+    frac = max(0.0, min(1.0, frac))
+    if frac > 0:
+        meio = math.pi * frac
+        arco_chao(
+            r, sx, sy, raio, math.pi / 2 - meio, math.pi / 2 + meio, a(cor, ENERGIA_CHAO_ALFA)
+        )
+
+
+def selo_quebrado(r, sx, sy, raio, relogio) -> None:
+    """A técnica queimada: o selo no chão em pedaços, com rachaduras saindo para fora."""
+    rr = raio * 2.4
+    pedacos = 6
+    for i in range(pedacos):
+        a0 = i * 2 * math.pi / pedacos + 0.18
+        a1 = a0 + 2 * math.pi / pedacos - 0.36  # o vão entre os pedaços
+        arco_chao(r, sx, sy, rr, a0, a1, a(SANGUE, SELO_ALFA), 2)
+    tremor = 0.5 + 0.5 * math.sin(relogio * 7)
+    for i in range(3):
+        t = i * 2 * math.pi / 3 + 0.5
+        c, s = math.cos(t), math.sin(t) * ESCALA_Y
+        r.draw_ui_line(
+            sx + c * (rr - 6),
+            sy + s * (rr - 6),
+            sx + c * (rr + 9),
+            sy + s * (rr + 9),
+            a(SANGUE, SELO_ALFA * (0.6 + 0.4 * tremor)),
+            2,
+        )
+
+
+def hachura(raio: float, espaco: float, ang: float = math.pi / 4):
+    """Os riscos paralelos que cabem num círculo de chão (no mundo, antes de achatar):
+    pares de pontos relativos ao centro."""
+    u = (math.cos(ang), math.sin(ang))
+    n = (-u[1], u[0])
+    out = []
+    d = -raio + espaco / 2
+    while d < raio:
+        meia = math.sqrt(max(0.0, raio * raio - d * d))
+        cx, cy = n[0] * d, n[1] * d
+        out.append(((cx - u[0] * meia, cy - u[1] * meia), (cx + u[0] * meia, cy + u[1] * meia)))
+        d += espaco
+    return out
+
+
+def aviso_garantido(r, sx, sy, raio, k, cor) -> None:
+    """O acerto garantido do domínio sob o jogador: borda dupla e hachura, e o miolo enche
+    até o próximo tique (k de 0 a 1)."""
+    oval(r, sx, sy, raio * max(0.0, min(1.0, k)), a(cor, 70))
+    for (x0, y0), (x1, y1) in hachura(raio, 12):
+        r.draw_ui_line(sx + x0, sy + y0 * ESCALA_Y, sx + x1, sy + y1 * ESCALA_Y, a(cor, 130), 1)
+    oval(r, sx, sy, raio, a(cor, 220), 2)
+    oval(r, sx, sy, raio + 6, a(cor, 220), 2)
+
+
 def projetil(r, cam, p, cor) -> None:
     sx, sy = cam.tela_de(p.x, p.y)
     oval(r, sx, sy, p.raio, a(PRETO, 90))  # a sombra no chão
