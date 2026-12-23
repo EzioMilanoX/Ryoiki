@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pygame-ce>=2.5",
     # a engine ECS compartilhada (repo irmão; em dev: pip install -e ../OuroborosEngine)
-    "ouroboros-engine @ git+https://github.com/EzioMilanoX/OuroborosEngine.git@v0.6.1",
+    "ouroboros-engine @ git+https://github.com/EzioMilanoX/OuroborosEngine.git@v0.7.0",
 ]
 
 [project.optional-dependencies]
